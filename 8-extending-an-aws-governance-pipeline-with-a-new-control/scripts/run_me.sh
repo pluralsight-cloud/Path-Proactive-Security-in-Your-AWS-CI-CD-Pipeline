@@ -100,12 +100,12 @@ replace_template_values() {
 }
 
 main() {
+  # Always create fresh keys: a leftover access-keys.txt may hold keys from
+  # an earlier lab session that no longer work. It is overwritten here.
   if [[ -f "${ACCESS_KEYS_FILE}" ]]; then
-    echo "Found existing access keys file: ${ACCESS_KEYS_FILE}"
-    echo "Skipping access key creation and reusing existing values."
-  else
-    run_access_key_command
+    echo "Replacing existing access keys file: ${ACCESS_KEYS_FILE}"
   fi
+  run_access_key_command
 
   parse_access_keys
   replace_template_values
