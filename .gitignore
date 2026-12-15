@@ -304,3 +304,6 @@ tmbootpicker.efi
 
 # GH
 .gh_config/
+
+# AWS access keys written by lab scripts (e.g. run_me.sh)
+access-keys.txt
