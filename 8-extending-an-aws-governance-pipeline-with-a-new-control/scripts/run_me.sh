@@ -6,13 +6,42 @@ set -x
 
 ACCESS_KEYS_FILE="./access-keys.txt"
 TEMPLATE_FILE="./infra/template.yml"
+IAM_USER="cloud_user"
 
 ACCESS_KEY_PLACEHOLDER='OUR_AWS_ACCESS_KEY_ID: <ACCESS_KEY_ID_PLACEHOLDER>'
 SECRET_KEY_PLACEHOLDER='OUR_AWS_SECRET_ACCESS_KEY: <SECRET_ACCESS_KEY_PLACEHOLDER>'
 
+# The access key this AWS CLI session authenticates with, if it uses one
+# (empty for role/session credentials such as CloudShell).
+current_access_key_id() {
+  if [[ -n "${AWS_ACCESS_KEY_ID:-}" ]]; then
+    echo "${AWS_ACCESS_KEY_ID}"
+  else
+    aws configure get aws_access_key_id 2>/dev/null || true
+  fi
+}
+
+# IAM allows only 2 access keys per user, so remove the ones left by earlier
+# runs before creating a new pair. The key this session is signed in with is
+# kept, since deleting it would cut off the rest of the script.
+delete_old_access_keys() {
+  local in_use_key_id key_id
+  in_use_key_id="$(current_access_key_id)"
+
+  for key_id in $(aws iam list-access-keys --user-name "${IAM_USER}" \
+    --query 'AccessKeyMetadata[].AccessKeyId' --output text); do
+    if [[ "${key_id}" == "${in_use_key_id}" ]]; then
+      echo "Keeping access key ${key_id}: this AWS CLI session uses it."
+      continue
+    fi
+    echo "Deleting old access key: ${key_id}"
+    aws iam delete-access-key --user-name "${IAM_USER}" --access-key-id "${key_id}"
+  done
+}
+
 run_access_key_command() {
   (
-    aws iam create-access-key --user-name cloud_user \
+    aws iam create-access-key --user-name "${IAM_USER}" \
       | jq '."AccessKey" | "AccessKeyId: \(.AccessKeyId), SecretAccessKey: \(.SecretAccessKey)"' \
       > ./access-keys.txt
   )
@@ -105,6 +134,7 @@ main() {
   if [[ -f "${ACCESS_KEYS_FILE}" ]]; then
     echo "Replacing existing access keys file: ${ACCESS_KEYS_FILE}"
   fi
+  delete_old_access_keys
   run_access_key_command
 
   parse_access_keys
